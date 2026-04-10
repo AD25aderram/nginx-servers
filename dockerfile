@@ -1,10 +1,9 @@
-FROM node:14
+FROM node:20-alpine
 
 WORKDIR /app
 
 COPY server.js .
 COPY index.html .
-COPY images ./images
 COPY package.json .
 
 RUN npm install

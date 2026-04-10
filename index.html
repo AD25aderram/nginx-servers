@@ -3,26 +3,626 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nginx Test Page</title>
+    <title>Nginx Load Balancer</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg: #0a0e1a;
+            --surface: #111827;
+            --border: #1e2d40;
+            --accent: #00d4ff;
+            --accent2: #00ff94;
+            --accent3: #ff6b35;
+            --text: #e2e8f0;
+            --muted: #4a5568;
+            --glow: rgba(0, 212, 255, 0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
         body {
-            font-family: Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Syne', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 60px 24px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 64px;
+            animation: fadeDown 0.6s ease both;
+        }
+
+        .nginx-badge {
+            background: var(--accent);
+            color: var(--bg);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 4px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .header-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, var(--border), transparent);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent2);
+            box-shadow: 0 0 12px var(--accent2);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        /* Hero */
+        .hero {
+            margin-bottom: 64px;
+            animation: fadeDown 0.6s 0.1s ease both;
+        }
+
+        .hero h1 {
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.02em;
+            margin-bottom: 20px;
+        }
+
+        .hero h1 span {
+            color: var(--accent);
+            text-shadow: 0 0 40px rgba(0,212,255,0.4);
+        }
+
+        .hero p {
+            color: var(--muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+        }
+
+        /* Instance card */
+        .instance-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 40px;
+            position: relative;
+            overflow: hidden;
+            animation: fadeUp 0.6s 0.2s ease both;
+        }
+
+        .instance-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+        }
+
+        .instance-card::after {
+            content: '';
+            position: absolute;
+            top: -60px; right: -60px;
+            width: 200px; height: 200px;
+            background: radial-gradient(circle, var(--glow), transparent 70%);
+            pointer-events: none;
+        }
+
+        .instance-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 12px;
+        }
+
+        .instance-name {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--accent);
+            text-shadow: 0 0 30px rgba(0,212,255,0.3);
+            margin-bottom: 24px;
+            letter-spacing: -0.02em;
+        }
+
+        .instance-meta {
+            display: flex;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .meta-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .meta-key {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--muted);
+        }
+
+        .meta-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--text);
+        }
+
+        .meta-value.green  { color: var(--accent2); }
+        .meta-value.orange { color: var(--accent3); }
+
+        /* Architecture */
+        .arch-section {
+            margin-bottom: 40px;
+            animation: fadeUp 0.6s 0.3s ease both;
+        }
+
+        .section-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--muted);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-title::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .arch-diagram {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            row-gap: 24px;
+        }
+
+        .arch-node {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .arch-box {
+            border-radius: 10px;
+            padding: 12px 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 700;
             text-align: center;
-            margin-top: 50px;
+            white-space: nowrap;
         }
-        h1 {
-            color: #333;
+
+        .arch-box.client {
+            background: rgba(255,107,53,0.15);
+            border: 1px solid var(--accent3);
+            color: var(--accent3);
         }
-        p {
-            color: #666;
+
+        .arch-box.nginx {
+            background: rgba(0,212,255,0.1);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            box-shadow: 0 0 20px rgba(0,212,255,0.1);
+        }
+
+        .arch-box.app {
+            background: rgba(0,255,148,0.08);
+            border: 1px solid rgba(0,255,148,0.3);
+            color: var(--accent2);
+            font-size: 0.75rem;
+            padding: 10px 16px;
+            transition: all 0.3s ease;
+        }
+
+        .arch-box.app.active {
+            border-color: var(--accent2);
+            background: rgba(0,255,148,0.18);
+            box-shadow: 0 0 20px rgba(0,255,148,0.2);
+            transform: scale(1.05);
+        }
+
+        .arch-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.6rem;
+            color: var(--muted);
+            letter-spacing: 0.08em;
+        }
+
+        .arch-arrow {
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            color: var(--muted);
+            font-size: 1.2rem;
+        }
+
+        .arch-apps {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 40px;
+            animation: fadeUp 0.6s 0.4s ease both;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .stat-card:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px var(--glow);
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: var(--accent);
+            font-family: 'JetBrains Mono', monospace;
+            margin-bottom: 4px;
+        }
+
+        .stat-value.green  { color: var(--accent2); }
+        .stat-value.orange { color: var(--accent3); }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--muted);
+            font-family: 'JetBrains Mono', monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        /* Log */
+        .log-section {
+            animation: fadeUp 0.6s 0.5s ease both;
+        }
+
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .log-refresh {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .log-refresh-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent2);
+            animation: pulse 3s ease-in-out infinite;
+        }
+
+        .log-box {
+            background: #060a12;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .log-box::-webkit-scrollbar { width: 4px; }
+        .log-box::-webkit-scrollbar-track { background: transparent; }
+        .log-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        .log-entry {
+            display: flex;
+            gap: 12px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            opacity: 0;
+            animation: logAppear 0.3s ease forwards;
+        }
+
+        .log-entry:last-child { border-bottom: none; }
+
+        .log-time   { color: var(--muted); min-width: 85px; }
+        .log-method { color: var(--accent3); min-width: 40px; }
+        .log-path   { color: var(--accent); flex: 1; }
+        .log-status { color: var(--accent2); }
+
+        .log-empty {
+            color: var(--muted);
+            font-size: 0.75rem;
+            padding: 8px 0;
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 64px;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--muted);
+            animation: fadeUp 0.6s 0.6s ease both;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        /* Animations */
+        @keyframes fadeDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0.3; }
+        }
+        @keyframes logAppear {
+            from { opacity: 0; transform: translateX(-8px); }
+            to   { opacity: 1; transform: translateX(0); }
         }
     </style>
 </head>
 <body>
-    <h1>Hello, Nginx!</h1>
-    <p>This is a simple test page to verify that your Nginx server is working correctly.</p>
-    <p>If you can see this page, Nginx is serving your content properly.</p>
-    <p>Current date: April 10, 2026</p>
-    <img src="/images/logo.svg" alt="Nginx Test Logo" style="margin-top: 20px;">
+<div class="container">
+
+    <header class="header">
+        <span class="nginx-badge">nginx</span>
+        <div class="header-line"></div>
+        <div class="status-dot"></div>
+    </header>
+
+    <section class="hero">
+        <h1>Load Balancer<br><span>Test Page</span></h1>
+        <p>// Request successfully proxied and served by upstream instance</p>
+    </section>
+
+    <!-- Instance card — __APP_NAME__ is replaced server-side by server.js -->
+    <div class="instance-card">
+        <div class="instance-label">// serving instance</div>
+        <div class="instance-name" id="app-name">__APP_NAME__</div>
+        <div class="instance-meta">
+            <div class="meta-item">
+                <span class="meta-key">Status</span>
+                <span class="meta-value green">● Healthy</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-key">Port</span>
+                <span class="meta-value">3000</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-key">Protocol</span>
+                <span class="meta-value" id="protocol-display">—</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-key">Uptime</span>
+                <span class="meta-value orange" id="uptime">—</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-key">Timestamp</span>
+                <span class="meta-value" id="timestamp">—</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-key">Load Time</span>
+                <span class="meta-value" id="load-time">—</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Architecture diagram -->
+    <section class="arch-section">
+        <div class="section-title">Architecture</div>
+        <div class="arch-diagram">
+            <div class="arch-node">
+                <div class="arch-box client">CLIENT</div>
+                <div class="arch-label">browser</div>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-node">
+                <div class="arch-box nginx">NGINX<br><span style="font-size:0.65rem;opacity:0.7">:443 / :80</span></div>
+                <div class="arch-label">reverse proxy</div>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-apps">
+                <div class="arch-node">
+                    <div class="arch-box app" id="arch-app1">App1 :3001</div>
+                </div>
+                <div class="arch-node">
+                    <div class="arch-box app" id="arch-app2">App2 :3002</div>
+                </div>
+                <div class="arch-node">
+                    <div class="arch-box app" id="arch-app3">App3 :3003</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-value">3</div>
+            <div class="stat-label">Upstream Nodes</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value green">SSL</div>
+            <div class="stat-label">TLS Enabled</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value orange">LC</div>
+            <div class="stat-label">least conn</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value green" id="health-count">0</div>
+            <div class="stat-label">Health Checks</div>
+        </div>
+    </div>
+
+    <!-- Real health check log -->
+    <section class="log-section">
+        <div class="log-header">
+            <div class="section-title" style="margin-bottom:0;flex:1">Request Log</div>
+            <div class="log-refresh">
+                <div class="log-refresh-dot"></div>
+                live · refreshes every 15s
+            </div>
+        </div>
+        <div class="log-box" id="log-box">
+            <div class="log-empty">Fetching logs...</div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <span>nginx-servers · docker compose</span>
+        <span id="footer-date">—</span>
+    </footer>
+
+</div>
+
+<script>
+    // ── Static info set on page load ──────────────────────────────────────
+    const appName = document.getElementById('app-name').textContent.trim();
+
+    window.addEventListener('load', () => {
+        document.getElementById('load-time').textContent =
+            Math.round(performance.now()) + 'ms';
+        document.getElementById('timestamp').textContent =
+            new Date().toLocaleTimeString();
+        document.getElementById('protocol-display').textContent =
+            location.protocol === 'https:' ? 'HTTPS' : 'HTTP';
+        document.getElementById('footer-date').textContent =
+            new Date().toLocaleDateString('en-GB', {
+                day: 'numeric', month: 'long', year: 'numeric'
+            });
+    });
+
+    // ── Highlight active node in arch diagram ─────────────────────────────
+    function highlightActive(name) {
+        ['app1', 'app2', 'app3'].forEach(id => {
+            const el = document.getElementById('arch-' + id);
+            if (!el) return;
+            el.classList.toggle('active', 'App' + id.slice(-1) === name);
+        });
+    }
+    highlightActive(appName);
+
+    // ── Fetch real data from /api/info ────────────────────────────────────
+    async function loadInfo() {
+        try {
+            const res  = await fetch('/api/info');
+            const data = await res.json();
+
+            // Uptime
+            const u = data.uptime;
+            const uptimeStr = u < 60
+                ? u + 's'
+                : u < 3600
+                    ? Math.floor(u / 60) + 'm ' + (u % 60) + 's'
+                    : Math.floor(u / 3600) + 'h ' + Math.floor((u % 3600) / 60) + 'm';
+            document.getElementById('uptime').textContent = uptimeStr;
+
+            // Health check count
+            document.getElementById('health-count').textContent = data.logs.length;
+
+            // Populate log
+            const logBox = document.getElementById('log-box');
+            logBox.innerHTML = '';
+
+            if (data.logs.length === 0) {
+                logBox.innerHTML =
+                    '<div class="log-empty">No health checks recorded yet — Docker will start checking in ~10s.</div>';
+                return;
+            }
+
+            // Most recent first
+            [...data.logs].reverse().forEach((e, i) => {
+                const div = document.createElement('div');
+                div.className = 'log-entry';
+                div.style.animationDelay = `${i * 0.05}s`;
+                div.innerHTML = `
+                    <span class="log-time">${new Date(e.time).toLocaleTimeString()}</span>
+                    <span class="log-method">${e.method}</span>
+                    <span class="log-path">${e.path}</span>
+                    <span class="log-status">${e.status}</span>
+                `;
+                logBox.appendChild(div);
+            });
+
+        } catch (err) {
+            document.getElementById('log-box').innerHTML =
+                '<div class="log-empty">Could not reach /api/info — is the server running?</div>';
+        }
+    }
+
+    loadInfo();
+    setInterval(loadInfo, 15000); // refresh every 15 seconds
+</script>
 </body>
 </html>

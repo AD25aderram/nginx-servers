@@ -6,6 +6,12 @@ services:
       - APP_NAME=App1
     ports:
       - "3001:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   app2:
     build: .
@@ -13,6 +19,12 @@ services:
       - APP_NAME=App2
     ports:
       - "3002:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   app3:
     build: .
@@ -20,3 +32,9 @@ services:
       - APP_NAME=App3
     ports:
       - "3003:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
